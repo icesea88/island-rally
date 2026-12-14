@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>画轮飞驰 · 环岛拉力赛</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}body{margin:0;background:#65d5ed;color:#152540;font: bold 16px system-ui,sans-serif;overflow:hidden;touch-action:none}#world{position:absolute;inset:0}main,header,#pad,#modal{position:absolute;left:50%;transform:translateX(-50%)}
+header{top:max(16px,env(safe-area-inset-top));width:min(92%,650px);display:flex;align-items:center;gap:14px;color:white;background:#152540f5;border-radius:24px;padding:10px 13px 10px 19px;box-shadow:0 4px #10203940}
+strong{font-size:26px;font-style:italic;color:#ffdb38;white-space:nowrap}small{font-size:14px;color:white}section{flex:1;font-size:13px}article{display:flex;justify-content:space-between}progress{appearance:none;width:100%;display:block;height:9px;margin-top:6px;border:none}progress::-webkit-progress-bar{background:#415171;border-radius:10px}progress::-webkit-progress-value{background:#ffda32;border-radius:10px}
+button{cursor:pointer;font:inherit;color:inherit;background:white;border:2px solid;border-radius:15px;padding:8px 13px;box-shadow:0 3px #152540}button:active{transform:translateY(3px);box-shadow:none}#reset{color:#152540;font:bold 26px Arial;width:44px;height:44px;padding:0;background:#ffdc38}
+main{bottom:max(20px,env(safe-area-inset-bottom));width:min(90%,420px);text-align:center}
+#hint,#tag{background:#ffdc38;border:2px solid;border-radius:30px;display:inline-block;padding:6px 17px;box-shadow:0 3px #152540;font-size:15px}
+#tag{position:absolute;transform:translate(-50%,-100%);font:bold italic 14px Arial;padding:4px 12px;pointer-events:none}
+#tag:after{content:'';position:absolute;top:100%;left:calc(50% - 6px);border:7px solid transparent;border-top:10px solid #152540}
+#pad{position:relative;display:block;width:100%;height:clamp(100px,20vh,180px);background:radial-gradient(#c5d6df 1.2px,transparent 1.6px) center/16px 16px,#fffffff5;border:3px solid;border-radius:24px;box-shadow:0 5px #152540;margin:13px 0 16px;cursor:crosshair}
+nav{display:flex;gap:8px}nav button{flex:1;font-size:14px;padding:9px 0}button.on{background:#ffdc38}
+#modal{top:27%;background:white;border:3px solid;border-radius:24px;padding:25px;text-align:center;width:min(310px,90%);box-shadow:0 6px #152540,0 0 0 200vmax #14243d77}h1{margin:0}#modal button{background:#ffdc38;width:100%}
+@media(max-height:540px){main{width:245px;left:auto;right:12px;transform:none;bottom:10px}#pad{margin:8px 0 10px}header{width:335px;left:10px;transform:none;top:8px;padding:4px 10px}nav button{padding:4px}#hint{font-size:13px}}
+body{--tint:#bbacff;--ink:#20213f}
+body.pick{background:radial-gradient(ellipse at 50% 30%,#ffffffec,transparent 62%),linear-gradient(155deg,var(--tint),#fbfbff 82%)}
+.pick header,.pick main,.pick #tag,.pick #modal,body:not(.pick) #showroom{display:none}
+#showroom{position:absolute;inset:0;margin:auto;width:min(100%,540px);height:100%;display:flex;flex-direction:column;color:var(--ink);padding:max(14px,env(safe-area-inset-top)) 4% max(16px,env(safe-area-inset-bottom));text-align:center}
+#head{display:flex;justify-content:space-between;align-items:center;font-size:clamp(18px,3.1vh,28px);font-weight:1000;letter-spacing:1px}
+#head span{font:italic 900 14px system-ui;background:var(--ink);color:white;padding:6px 13px;border-radius:24px;letter-spacing:2px}
+#place{position:relative;flex:auto;cursor:grab}
+#place:before,#place:after{position:absolute;content:'✦';font-size:5vh;color:white;top:13%;left:10%;text-shadow:1.3vh 13vh 0 var(--tint),-2vh 18vh 0 white;pointer-events:none}
+#place:after{left:auto;right:12%;top:27%;transform:scale(.75) rotate(180deg)}
+#name{font-size:clamp(22px,4vh,34px);font-weight:1000;letter-spacing:1px;line-height:1.15}
+#caption{font-size:12px;color:#595577;margin:4px auto 1.9vh;letter-spacing:2px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:min(1.25vh,2vw)}
+#grid button{box-shadow:0 3px #2324441c;background:linear-gradient(to bottom,var(--tone),#fff 80%);border:2px solid white;border-radius:16px;position:relative;min-width:0;padding:0 0 3px;font:800 clamp(10px,2.75vw,13px) system-ui}
+#grid img{height:min(7.25vh,14vw);width:100%;object-fit:contain;display:block;pointer-events:none}
+#grid .active{box-shadow:0 0 0 2px var(--ink),0 4px var(--ink);background:#ffe171}
+#grid .active:after{position:absolute;content:'✓';top:-6px;right:-5px;color:white;background:var(--ink);font:bold 13px/20px Arial;width:20px;border-radius:50%}
+#go{margin-top:2.2vh;background:#ffdc38;border-radius:19px;padding:1.3vh;font-size:clamp(16px,2.5vh,21px);font-weight:900}
+#change{font-size:13px;padding:6px 9px;white-space:nowrap;color:#152540}
+header{gap:9px;padding-left:14px}
+#modal #pickAgain{margin-top:12px;background:white}
+html,body{height:100%}.pick #world{background:radial-gradient(ellipse at 50% 35%,#ffffffdf,transparent 62%),linear-gradient(155deg,var(--tint),#faf9ff 81%)}#tag{padding:0;border:0;box-shadow:none;background:none;font-size:0}#tag:after{top:-12px;border-top:11px solid #ffdd27;filter:drop-shadow(0px 2px 1px #172840)}
+#brake{display:block;background:#ff665d;color:#152540;font-size:16px;width:100%;padding:1.15vh;margin-top:1.5vh;touch-action:none}
+#brake.down{background:#f03f37;color:white;transform:translateY(3px);box-shadow:none}
+#clock{position:absolute;top:calc(100% + 7px);left:8px;padding:4px 11px;border-radius:16px;background:#14243de0;font-size:13px}
+#bolt{position:absolute;left:31%;top:16%;font-size:12vh;color:#fff535;text-shadow:0 0 16px #ff9527;pointer-events:none}
+#pad{height:clamp(90px,16vh,154px);margin:10px 0 12px}
+#hint{font-size:14px;padding:5px 11px}
+article{font-size:12px}main{bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:370px){header{padding:7px 8px;gap:6px}strong{font-size:21px}#change{padding:6px}#reset{width:36px;height:36px}article{font-size:11px}}
+#stop,#gap{position:absolute;top:calc(100% + 7px);right:5px;padding:5px 11px;border-radius:16px;background:#14243de8;color:white;font-size:13px;box-shadow:none;border:0}
+#stop:disabled{display:none}#gap{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+#brake.down{background:#ffdb38}#bolt{pointer-events:none}
+#stats{display:flex;justify-content:space-between;color:white;background:#152540ed;border-radius:16px;font-size:12px;padding:8px 12px;gap:12px}
+#stats span{flex:1;display:flex;align-items:center;gap:5px}
+#stats i{background:#526180;border-radius:8px;flex:1;height:7px;overflow:hidden}#stats b{display:block;height:100%;background:#ffdc38;transition:width .18s}
+#stats span:nth-child(2) b{background:#68efa6}#stats span:nth-child(3) b{background:#6fd9ff}
+#stats.empty b{visibility:hidden}#pad{height:clamp(100px,18.5vh,186px)}
+#brake{margin-top:8px}
+#controls{display:flex;gap:6px;margin-top:9px}#controls button{padding:1.1vh 5px;white-space:nowrap;font-size:14px;flex:1}
+#brake{margin:0;flex:1.4!important;width:auto}#skill{background:#ffdc38;flex:1.35!important}#skill:disabled{background:#cbd6e8}#skill.lit{background:#60fbe6}
+#effect{position:absolute;top:calc(100% + 41px);left:9px;padding:4px 9px;font-size:11px;border-radius:18px}
+#caption,#adv,#cd{font-size:clamp(11px,1.65vh,14px);letter-spacing:0;line-height:1.5;margin:0;color:#272448}
+#caption{margin-top:5px}#cd{color:#575c83;margin-bottom:1.3vh;font-size:11px}
+#pad{height:clamp(96px,17vh,170px)}#name{font-size:clamp(19px,3.45vh,32px)}
+@media(max-height:710px){#grid img{height:6.5vh}#showroom{padding-top:9px;padding-bottom:10px}#go{margin-top:1.5vh}#controls button{font-size:13px}}
+#choices{display:flex;gap:10px;margin-top:1.8vh}
+#choices button{flex:1;padding:1.25vh 4px;font-size:16px;margin:0}
+#lobby{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(91%,374px);max-height:94%;overflow:auto;background:#f9f8ff;border:3px solid #20213f;border-radius:24px;padding:17px;text-align:center;box-shadow:0 6px #20213f,0 0 0 200vmax #14243d8f;touch-action:pan-y}
+#lobby h2{margin:0 0 8px}#lobby button{width:100%;margin:6px 0}#normal,#launch,#join{background:#ffda38}
+#lobby input,#field{border:2px solid #aaaac4;background:white;font:inherit;color:#20213f;padding:8px;min-width:0;max-width:100%;border-radius:12px;user-select:text}
+#lobby .row{display:flex;align-items:center;gap:8px}#lobby .row button{width:80px}
+#lobby p,#lobby summary{font-size:14px;line-height:1.6;color:#525475;margin:9px auto}
+#roomId{font-size:25px;color:#623dc7;letter-spacing:3px}#lobby button:disabled{opacity:.48}
+#lobby #msg{color:#a12e37}#back{background:#e3e5f6}
+#countdown{position:absolute;top:22%;background:#19263dec;border-radius:17px;padding:10px 18px;color:white;left:50%;transform:translateX(-50%);white-space:nowrap}
+
+.pick #world{visibility:hidden}#place{display:flex;align-items:center;justify-content:center;min-height:0;flex:1;margin:7px 0}
+#doll{height:100%;aspect-ratio:4/5;max-width:98%;filter:drop-shadow(0 5px 4px #291a5636)}
+.icon{height:min(7vh,15vw);aspect-ratio:4/5;margin:auto}
+#playNet{background:#dfdaff}
+#controls button{padding:9px 2px;font-size:clamp(11px,3.3vw,15px)}
+#item{background:#80f1db}#item:disabled{background:#dae2f1}
+#toast{position:absolute;top:23%;left:50%;transform:translateX(-50%);border-radius:15px;color:white;background:#37558ded;padding:6px 11px;white-space:nowrap;font-size:13px;pointer-events:none}
+#veil{position:absolute;inset:18% 0 40%;pointer-events:none}#veil.ink{background:radial-gradient(ellipse at 46% 52%,#15142de6 0 17%,transparent 18%),radial-gradient(circle at 64% 43%,#15142dd9 0 14%,transparent 15%),radial-gradient(circle at 27% 33%,#15142de3 0 6%,transparent 7%)}
+#veil.dust{background:linear-gradient(transparent,#f2ae51aa,transparent)}#veil.fog{background:radial-gradient(transparent 16%,#efefeed4 54%,transparent 80%)}#veil.ice{background:radial-gradient(transparent,#8ddfffad,transparent)}
+.pick #toast,.pick #veil{display:none}
+@media(max-width:360px){#controls button{font-size:11px}#controls{gap:4px}#gap{font-size:11px}#erase:not([hidden])~#item{display:none}}
+#camera{position:absolute;top:calc(100% + 41px);right:7px;font-size:12px;background:#ffffffed;color:#14243d;padding:5px 10px;border-radius:16px;box-shadow:0 2px #14243d}
+
+#boost{position:absolute;pointer-events:none;inset:0;opacity:0;transition:opacity .2s}
+#boost.active{opacity:.82;background:repeating-conic-gradient(from 20deg at 50% 30%,transparent 0deg 5deg,#d6faff 5.6deg,transparent 6deg 10deg);mask-image:radial-gradient(ellipse 55% 37% at 50% 31%,transparent 56%,black 110%);animation:rush .38s infinite alternate}
+.pick #boost{display:none}@keyframes rush{to{transform:scale(1.18);opacity:.3}}
+#veil.ink{animation:splat .23s ease-out}@keyframes splat{from{transform:scale(.25);opacity:.15}}
+#lobby #endpoint{font-size:14px;width:100%}
+</style>
+<body class="pick"><canvas id="world"></canvas><header><strong><span id="rank">1</span><small id="size"> / 3</small></strong><section><article><span><span id="area">起点</span></span><span id="dist">0/2430m</span></article><progress id="bar" max="2430" value="0"></progress></section><button id="change">换人</button><button id="reset" aria-label="重新开始">↻</button><div id="clock"></div><button id="camera">侧视</button><div id="effect" hidden></div><div id="gap" hidden></div><button id="stop">暂停 Ⅱ</button></header><div hidden id="bolt">⚡</div>
+<div id="tag">YOU</div><div id="boost"></div><div id="veil"></div><div id="toast" hidden></div><main><div id="hint">画个轮子，松手开跑！</div><canvas id="pad"></canvas><div id="stats" class="empty"><span>滚动<i><b></b></i></span><span>抓地<i><b></b></i></span><span>划水<i><b></b></i></span></div><div id="controls"><button id="stack">叠画</button><button id="erase" hidden>撤笔</button><button id="brake">按住刹车</button><button id="item">道具箱</button><button id="skill"></button></div></main>
+<div id="modal" hidden><h1 id="result"></h1><p id="time"></p><button id="again">再跑一次</button><button id="pickAgain">换个车手</button></div>
+<div id="showroom"><div id="head">选择车手<span id="number"></span></div><div id="place"><div id="doll"></div></div><div id="name"></div><div id="caption"></div><div id="adv"></div><div id="cd"></div><div id="grid"></div><div id="choices"><button id="go">单机出发</button><button id="playNet">多人竞速</button></div></div>
+<div id="lobby" hidden>
+<div id="options">
+<h2>多人竞速</h2>
+<div id="soloRow">单机总人数 <select id="field"><option>3</option><option>4</option><option>5</option><option>6</option></select> 人</div>
+<button id="normal">普通匹配 · 6 人</button><button id="quick">快速匹配 · 3 人</button>
+<button id="create">创建好友房 · 3～6 人</button>
+<div class="row"><input type="text" inputmode="numeric" maxlength="6" id="pin" placeholder="6 位房间号"><button id="join">加入</button></div>
+<details id="config"><summary>联机服务器</summary><input id="endpoint" placeholder="wss://你的域名/race"></details>
+<p id="msg"></p>
+</div>
+<div id="waiting" hidden>
+<h2 id="status"></h2><div id="roomId"></div><p id="members"></p>
+<button id="invite" hidden>邀请好友</button>
+<button id="launch" hidden>开始比赛</button>
+<p id="tip"></p>
+</div>
+<button id="back">返回选角</button>
+</div>
+<div id="countdown" hidden></div><script>GAME_SCRIPT</script></html>

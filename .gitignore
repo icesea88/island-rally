@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+*.p12
+*.pem
+*.jks
+*.key
+*.keystore
+*.idsig
+*.log
+pass
+local.properties
+project.private.config.json
+.gradle/
+build/
+.DS_Store

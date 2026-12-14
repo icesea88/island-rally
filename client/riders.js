@@ -72,7 +72,7 @@ export function rider(id){
  g.deleteAttribute('uv');if(!g.index)g.setIndex(Array.from({length:n},(_,i)=>i));parts.push(g)
  }
  function ball(c,x,y,z,w,h=w,d=w,rz=0,ry=0,rx=0){
- put(new T.SphereGeometry(1,w>.6?28:12,w>.6?20:9).scale(w,h,d),c,x,y,z,rx,ry,rz)
+ put(new T.SphereGeometry(1,w>.6?18:8,w>.6?14:6).scale(w,h,d),c,x,y,z,rx,ry,rz)
  }
  function panel(c,x,y,z,w,h,d,r=0){put(new T.BoxGeometry(w,h,d),c,x,y,z,0,0,r)}
  function jewel(c,x,y,z,r){put(new T.OctahedronGeometry(r).scale(.82,1.25,.7),c,x,y,z)}
@@ -81,10 +81,10 @@ export function rider(id){
  }
  function lock(c,path,widths,depth=1,end=c){
  const curve=new T.CatmullRomCurve3(path.map(p=>new V(...p)))
- const geo=new T.BufferGeometry(),verts=[],cols=[],indices=[],steps=(path.length-1)*5,N=10
+ const geo=new T.BufferGeometry(),verts=[],cols=[],indices=[],steps=(path.length-1)*3,N=7
  for(let i=0;i<=steps;i++){
  let t=i/steps,p=curve.getPoint(t),v=curve.getTangent(t),a=new V(v.y,-v.x,0).normalize(),b=new V().crossVectors(a,v).normalize()
- let k=Math.min(widths.length-2,Math.floor(i/5)),r=T.MathUtils.lerp(widths[k],widths[k+1],i/5-k)
+ let k=Math.min(widths.length-2,Math.floor(i/3)),r=T.MathUtils.lerp(widths[k],widths[k+1],i/3-k)
  for(let j=0;j<N;j++){
  let angle=j*2*pi/N,u=p.clone().addScaledVector(a,r*Math.cos(angle)).addScaledVector(b,r*depth*Math.sin(angle))
  verts.push(...u.toArray());let col=new T.Color(c).lerp(new T.Color(end),t*t)
@@ -167,7 +167,7 @@ export function rider(id){
  }
  finish(root)
  root.children[0].scale.y=1.16
- head.add(portrait(iris,id))
+ // Chase camera sees the back of the head. Side view uses the illustrated atlas.
  ball(hair,0,2.39,-.13,1.068,1.015,.96)
  // Graduated strands around the back
  for(let j=-5;j<=5;j++){
@@ -272,6 +272,14 @@ export function rider(id){
  if([2,5,7].includes(id))for(let i=0;i<5;i++){
  let x=.59+i*.098;ball(gold,x,2.841-.191*Math.sin(i*.76),.683,.033)
  }
+ // Keep each rider recognizable from behind the kart.
+ if([0,1,2,4,5,6,7].includes(id)){
+  const ribbon=[0x9366da,0x8a2238,0x50239b,0,0xf5faff,0xeae4ff,0x213c98,0x393975][id]
+  const first=parts.length
+  bow(ribbon,id===2||id===5?.68:0,2.43,id===2||id===5?.976:1.16,id===2||id===5?.24:.335)
+  for(let i=first;i<parts.length;i++)parts[i].scale(1,1,-1)
+ }
+ if(id===8||id===9)flower(id===9?0xffd55b:0x5485ff,-.72,2.74,-.86,.222)
  finish(head)
  head.position.y=-1.445
  let pivot=new T.Group();pivot.scale.set(.729,.844,.766);pivot.position.y=1.705;pivot.add(head);root.add(pivot)

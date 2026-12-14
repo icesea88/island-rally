@@ -1,6 +1,6 @@
 import {sound,drive,silence,bindMixer,rivalAttack} from './audio.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {roster} from './riders.js'
+import {roster,rider} from './riders.js'
 import atlas from './atlas.png'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -150,12 +150,15 @@ function terrain(index){
  }
  }
  if(k===12&&x%5===0){
+ // Keep the roof in the same batch, but hide beams between kart and camera.
+ const archStart=batches.get(cube)?.length||0
  box(0x784234,X,Y+4.48,0,.53,.53,8.3)
  box(0x824831,X,Y+2,3.94,.43,5,.43)
  box(0xffd276,X,Y+4,2.1,.39,.44,.39)
  box(0x8b4c35,X,Y+2,-3.94,.42,5,.42)
  box(0x573644,X,Y+4.4,-2.91,.44,.43,2.6)
  box(0xffce4c,X,Y+3.9,-2.31,.38,.56,.38)
+ for(let j of [0,2,4,5])batches.get(cube)[archStart+j][0].userData.roof=X
  }
  if(k===7||k===10||k===8)for(let s of [-1,1]){
  add(rock,k===8?white:k===10?0x302438:0x555467,X,Y+.12,s*(3.54+rand()*.6),1,rand()*1.48,.84)
@@ -178,6 +181,12 @@ function terrain(index){
  for(let [g,list] of batches){
  let o=new T.InstancedMesh(g,material(0xffffff),list.length)
  list.forEach(([p,c],i)=>{p.updateMatrix();o.setMatrixAt(i,p.matrix);o.setColorAt(i,new T.Color(c))})
+ if(k===12&&g===cube){
+  o.userData.beams=[]
+  list.forEach(([p],i)=>{
+   if(p.userData.roof!=null)o.userData.beams.push({x:p.userData.roof,i,matrix:p.matrix,hidden:false})
+  })
+ }
  scene.add(o);objs.push(o)
  }
  chunks.set(index,objs);batches.clear()
@@ -212,9 +221,23 @@ function car(color,z){
  part(soft,white,.9,.7,0,.38,.14,.83)
  part(soft,black,-.92,.8,0,.19,.77,1,-.18)
  part(soft,color,-1.15,1.03,0,.55,.15,1.48)
+ part(soft,black,-1.19,.43,0,.1,.32,1.02)
+ part(soft,0xc4e3fe,-1.25,.43,0,.04,.16,.31)
+ part(soft,white,-1.15,1.035,0,.565,.158,.38)
+ part(soft,black,-1.15,1.042,0,.573,.16,.18)
+ const lamps=new T.MeshBasicMaterial({color:0xff354a})
+ const exhaust=new T.Group()
+ body.add(exhaust)
  for(let s of [-1,1]){
  part(ball,black,.49,.87,.45*s,.33,.33,.32)
- part(soft,red,-1.21,.47,.37*s,.09,.17,.28)
+ part(soft,red,-1.25,.47,.37*s,.09,.17,.28).material=lamps
+ part(soft,black,-1.15,.94,.69*s,.55,.27,.084)
+ part(ball,0x9ab1c4,-1.21,.135,.32*s,.27,.24,.24)
+ part(ball,black,-1.277,.135,.32*s,.186,.172,.172)
+ for(let i=0;i<2;i++){
+  const jet=add(pine,white,-1.38,.135,.32*s,.22,.73,.22,pi/2,exhaust)
+  jet.material=new T.MeshBasicMaterial({color:i?0xfffbcf:0x38ecff,transparent:true,opacity:i?1:.76,depthWrite:false})
+ }
  }
  let tires=[]
  for(let x of [-.83,.83])for(let s of [-1,1]){
@@ -262,7 +285,7 @@ function car(color,z){
  }
  const dome=new T.Mesh(new T.SphereGeometry(1.78,20,14),new T.MeshBasicMaterial({color:0x29ddff,transparent:true,opacity:.23,depthWrite:false}))
  dome.visible=false;dome.position.y=.84;body.add(dome)
- return {body,z,tires,shadow,switchMode,boat,hazard,aura,dome,coaster,mine}
+ return {body,z,lamps,exhaust,tires,shadow,switchMode,boat,hazard,aura,dome,coaster,mine}
 
 }
 const me=car(gold,1.65);let drivers=[me]
@@ -317,7 +340,7 @@ function pose(c,dt){
  holder.position.y=k===14?.14:k===12||k===13?-.12:0
  holder.scale.setScalar(k===12||k===13?.66:1)
  }
- c.hazard.visible=k===7&&x%span>=23&&x%span<36
+ c.fallingRock=k===7&&x%span>=23&&x%span<36
  c.hazard.position.set(section(x)*span+33,ground(section(x)*span+33)+.59+Math.max(0,30-x%span),z)
  if(c.stun>0&&c.hit==='落石')c.hazard.position.z+=3*(1-c.stun)
  if(k===13&&x%span>23.65&&x%span<24.35&&c.jump!==section(x)){c.jump=section(x);c.vy=3.9;if(c===me){sound('jump');c.airborne=true}}
@@ -447,6 +470,7 @@ $('stack').onclick=()=>{
 }
 $('erase').onclick=()=>{if(canEdit()&&stacking){ink.pop();draw()}}
 function reset(){
+ chaseReady=false
  for(let arr of chunks.values())for(let o of arr){scene.remove(o);o.dispose()}chunks.clear();fx.length=0
  ink=[];handPaths=installed=null;lastPreset=0;mode(false);pause(false);gate=null;cross.visible=false;braking=false;brake.classList.remove('down')
  state=0;elapsed=focus=0;pointer=null;$('modal').hidden=true
@@ -716,6 +740,12 @@ function climate(){
 }
 function resize(){
  previewDirty=true
+ // Keep the tyres above the drawing panel, including short portrait screens.
+ if(!showing){
+  const top=$('hint').getBoundingClientRect().top
+  framing=innerWidth>innerHeight?.61:T.MathUtils.clamp(top/innerHeight-.145,.37,.58)
+ }
+ chaseReady=false
  let ratio=innerWidth/innerHeight
  view=Math.max(ratio>1.4?8:11,Math.min(23,8.75/ratio))
  cam.left=-view*ratio/2;cam.right=-cam.left;cam.top=view/2;cam.bottom=-view/2;cam.updateProjectionMatrix()
@@ -760,7 +790,13 @@ place.onpointerdown=e=>{swipe=e.clientX;place.setPointerCapture(e.pointerId)}
 place.onpointerup=e=>{if(Math.abs(swipe-e.clientX)>30)select((selected+(e.clientX<swipe?1:9))%10)}
 function showroom(){}
 function board(car,id){
- if(car.driver)car.body.remove(car.driver)
+ if(car.driver)car.body.remove(car.driver,car.pilot)
+ car.pilot=rider(id)
+ car.pilot.scale.set(.69,.605,.67)
+ car.pilot.position.set(.04,.205,0)
+ car.pilot.rotation.order='YXZ'
+ car.pilot.rotation.y=pi/2
+ car.body.add(car.pilot)
  const model=cutouts[id].clone()
  car.id=id;car.driver=model;car.body.add(model)
  model.position.set(-.09,1.44,0)
@@ -941,7 +977,7 @@ const fx=[],dummy=new T.Object3D()
 function burst(c,count,color,force=1,trail=false){
  for(let i=0;i<count;i++){
  let p=c.body.position.clone();p.x+=trail?-1.1:0;p.y+=trail?-.22:.8
- fx.push({p,v:new T.Vector3((Math.random()-.5)*6*force-(trail?2:0),Math.random()*5*force,(Math.random()-.5)*5*force),age:0,life:.3+Math.random()*.43,col:new T.Color(color||[gold,0x32ffde,0xff5084,white][i%4]),size:.1+Math.random()*.21})
+ fx.push({owner:c,p,v:new T.Vector3((Math.random()-.5)*6*force-(trail?2:0),Math.random()*5*force,(Math.random()-.5)*5*force),age:0,life:.3+Math.random()*.43,col:new T.Color(color||[gold,0x32ffde,0xff5084,white][i%4]),size:.1+Math.random()*.21})
  }
  if(fx.length>160)fx.splice(0,fx.length-160)
 }
@@ -1077,7 +1113,7 @@ function visuals(dt){
  let f=fx[j];f.age+=dt
  if(f.age>f.life){fx.splice(j,1);continue}
  f.v.y-=10*dt;f.p.addScaledVector(f.v,dt)
- if(fp&&f.p.x<me.x+.61)continue
+ if(!inView(f.owner)||(chase&&f.p.x<me.x-4.5))continue
  dummy.position.copy(f.p);dummy.rotation.set(f.age*6,f.age*3,0);dummy.scale.setScalar(f.size*(1-f.age/f.life));dummy.updateMatrix()
  particles.setMatrixAt(n,dummy.matrix);particles.setColorAt(n++,f.col)
  }
@@ -1088,38 +1124,84 @@ function visuals(dt){
  $('item').disabled=me.item<0||state!==1||paused
  $('item').title=me.item<0?'拾取路上的道具箱':items[me.item][1]
 }
-let fp=true,eyePitch=0,eyeLift=1.5
-const eyes=new T.PerspectiveCamera(78,1,.085,80)
+let chase=true,chaseReady=false,framing=.43,grade=0,focusY=0,pull=0
+const follow=new T.PerspectiveCamera(74,1,.12,90)
+const collapsed=new T.Matrix4().makeScale(0,0,0)
+function roofVisibility(){
+ for(const list of chunks.values())for(const mesh of list){
+  if(!mesh.userData.beams)continue
+  for(const part of mesh.userData.beams){
+   const hide=chase&&part.x<me.x+.9&&part.x>me.x-13
+   if(part.hidden===hide)continue
+   part.hidden=hide
+   mesh.setMatrixAt(part.i,hide?collapsed:part.matrix)
+   mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+}
 $('camera').onclick=()=>{
- fp=!fp;$('camera').textContent=fp?'侧视':'第一人称'
+ chase=!chase;chaseReady=false
+ $('camera').textContent=chase?'侧视':'跟车'
+ $('camera').ariaLabel=chase?'切换到侧视':'切换到第三人称跟车视角'
+ if(paused){visuals(0);viewRace(0)}
+}
+function followKart(dt){
+ const x=me.x,k=zone(x),s=me.body.scale.x
+ // Track the road over several wheelbases, not the oscillation of a drawn tyre.
+ const slope=Math.atan2(ground(x+4.5)-ground(x-3.5),8)
+ const base=(ground(x-.95)+2*ground(x)+ground(x+.95))/4
+ const goalY=base+1.51*s+(me.body.position.y-base-.63*s)*.72
+ const rush=T.MathUtils.clamp((me.v-6)/8,0,1)
+ const smooth=(from,to,rate)=>chaseReady?T.MathUtils.lerp(from,to,1-Math.exp(-rate*dt)):to
+ grade=smooth(grade,slope,8)
+ focusY=smooth(focusY,goalY,14)
+ pull=smooth(pull,rush,4)
+ chaseReady=true
+ // Constrain the vertical lag under hard drops, jumps and sudden changes of slope.
+ const y=T.MathUtils.clamp(focusY,goalY-.38*s,goalY+.31*s)
+ const range=(10.15+pull*.57)*(.075+.925*s)
+ let angle=T.MathUtils.clamp(.464-grade*.85,.09,1.12)
+ // Clear ridges behind the driver, particularly the steep roller-coaster plunge.
+ for(let i=1;i<=10;i++){
+  const behind=i*range*.1
+  angle=Math.max(angle,Math.atan2(ground(x-behind)+.76-y,behind))
+ }
+ const height=range*Math.sin(angle),back=range*Math.cos(angle)
+ follow.position.set(x-back,y+height,me.z)
+ follow.rotation.order='YXZ'
+ follow.rotation.set(-angle,-pi/2,me.stun?.012*Math.sin(42*elapsed):k===14?.013*Math.sin(2.75*elapsed):0)
+ follow.fov=74+pull*5
+ follow.setViewOffset(innerWidth,innerHeight,innerWidth>innerHeight?innerWidth*.23:0,innerHeight*(.5-framing),innerWidth,innerHeight)
+ scene.fog.near=[3,11,12].includes(k)?13:21;scene.fog.far=scene.fog.near+21
+}
+// Visibility follows track lanes, independent of server order, rank and race logic.
+function inView(c){
+ return !c.left&&(!chase||Math.abs(c.lane-me.lane)<=1)
 }
 function viewRace(dt){
  waveView()
+ roofVisibility()
+ $('tag').style.display=chase?'none':''
  for(let c of drivers){
- c.coaster.children.forEach(o=>o.visible=!(fp&&c===me&&o.position.y>.65))
+  c.body.visible=c.shadow.visible=inView(c)
+  c.hazard.visible=c.body.visible&&c.fallingRock
+  if(!c.body.visible)continue
+  c.driver.visible=!chase
+  c.pilot.visible=chase
+  c.pilot.rotation.x=.045*Math.sin(elapsed*4+c.slot)
+  c.pilot.rotation.z=.055*Math.sin(c.x*1.8)*Math.min(1,c.v/9)
+  c.lamps.color.set(c===me&&braking?0xffeee1:0xff263d)
+  const terrainId=zone(c.x)
+  c.exhaust.visible=chase&&c.v>6&&(terrainId<12||terrainId>14)&&(on(c,4)||on(c,8)||on(c,18)||active(c,1)||active(c,2))
+  if(c.exhaust.visible)c.exhaust.children.forEach((jet,i)=>{
+   const scale=(i%2?.63:1)*(.97+.13*Math.sin(elapsed*43+i))
+   jet.scale.set(.23*scale,1.12*scale,.23*scale)
+   jet.position.x=-1.36-.56*scale
+  })
+  for(const {tire} of c.tires)tire.scale.z=chase?2.15:1
  }
-
- const x=me.x
- $('tag').style.display=fp?'none':''
- for(let c of drivers){
- c.driver.visible=!fp||c!==me
- c.driver.rotation.y=fp?-1.57:-.42
- c.driver.rotation.x=fp?0:-.50
- if(c!==me&&fp)c.body.visible=!c.left&&c.x>me.x-.9
- else c.body.visible=!c.left
- }
- if(!fp){renderer.render(scene,cam);return}
- let slope=Math.atan2(ground(x+4.8)-ground(x-1.15),5.95)
- const response=state===0||!dt?1:1-Math.exp(-dt*10)
- eyePitch+=(slope-.165-eyePitch)*response
- const scale=me.body.scale.x
- eyeLift+=(Math.max(.4*scale,me.body.position.y-ground(x))-eyeLift)*response
- let k=zone(x)
- eyes.position.set(x-.33*scale,ground(x)+eyeLift+1.52*scale+(k===14?.066*Math.sin(elapsed*3.4):k===12?.016*Math.sin(x*6):0),me.body.position.z)
- eyes.rotation.order='YXZ';eyes.rotation.set(eyePitch,-pi/2,me.stun?.024*Math.sin(42*elapsed):k===14?.045*Math.sin(2.75*elapsed):k===12?.009*Math.sin(x*5):0)
- eyes.setViewOffset(innerWidth,innerHeight,0,innerHeight*.157,innerWidth,innerHeight)
- scene.fog.near=[3,11,12].includes(zone(x))?6:14;scene.fog.far=scene.fog.near+18
- renderer.render(scene,eyes)
+ if(chase)followKart(dt)
+ renderer.render(scene,chase?follow:cam)
 }
 
 try{selected=Number(localStorage.driver)||0}catch{}

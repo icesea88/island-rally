@@ -150,7 +150,7 @@ header .speaker{position:absolute;top:calc(100% + 78px);right:8px}
  #wheelBar #tips{font-size:11px}
 }
 </style>
-<body class="pick"><canvas id="world"></canvas><header><strong><span id="rank">1</span><small id="size"> / 3</small></strong><section><article><span><span id="area">起点</span></span><span id="dist">0/2430m</span></article><progress id="bar" max="2430" value="0"></progress></section><button id="change">换人</button><button id="reset" aria-label="重新开始">↻</button><div id="clock"></div><button class="speaker" aria-label="声音设置"></button><button id="camera">侧视</button><div id="effect" hidden></div><div id="gap" hidden></div><button id="stop">暂停 Ⅱ</button></header><div hidden id="bolt">⚡</div>
+<body class="pick"><canvas id="world"></canvas><header><strong><span id="rank">1</span><small id="size"> / 3</small></strong><section><article><span><span id="area">起点</span></span><span id="dist">0/2430m</span></article><progress id="bar" max="2430" value="0"></progress></section><button id="change">换人</button><button id="reset" aria-label="重新开始">↻</button><div id="clock"></div><button class="speaker" aria-label="声音设置"></button><button id="camera" aria-label="切换到侧视">侧视</button><div id="effect" hidden></div><div id="gap" hidden></div><button id="stop">暂停 Ⅱ</button></header><div hidden id="bolt">⚡</div>
 <div id="tag">YOU</div><div id="boost"></div><div id="veil"></div><div id="toast" hidden></div><main><div id="hint">画个轮子，松手开跑！</div><div id="wheelBox">
 <div id="wheelBar">
 <button id="customMode">手绘 <small id="bonus">+5%</small></button>

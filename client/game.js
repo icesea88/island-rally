@@ -1,3 +1,4 @@
+import {sound,drive,silence,bindMixer,rivalAttack} from './audio.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {roster} from './riders.js'
 import atlas from './atlas.png'
@@ -303,12 +304,15 @@ function pose(c,dt){
  c.hazard.visible=k===7&&x%span>=23&&x%span<36
  c.hazard.position.set(section(x)*span+33,ground(section(x)*span+33)+.59+Math.max(0,30-x%span),z)
  if(c.stun>0&&c.hit==='落石')c.hazard.position.z+=3*(1-c.stun)
- if(k===13&&x%span>23.65&&x%span<24.35&&c.jump!==section(x)){c.jump=section(x);c.vy=3.9}
+ if(k===13&&x%span>23.65&&x%span<24.35&&c.jump!==section(x)){c.jump=section(x);c.vy=3.9;if(c===me){sound('jump');c.airborne=true}}
  let front=ground(x+.83),rear=ground(x-.83),tilt=Math.atan2(front-rear,1.66)
  let target=(front+rear)*.5+height*c.body.scale.x
  c.vy=Math.max(-10,c.vy-26*dt)
  c.y=Math.max(target,c.y+c.vy*dt)
- if(c.y===target)c.vy=0
+ if(c.y===target){
+  c.vy=0
+  if(c===me&&c.airborne){sound('land');c.airborne=false}
+ }
  const jump=on(c,7)?2*Math.sin(pi*(c.buff[7]-elapsed)/2):active(c,9)?2.45*Math.sin(pi*(c.ends-elapsed)/2):0
  c.lift=jump;body.position.set(x,c.y+jump,z+(c.stun>0?.085*Math.sin(63*elapsed):0));body.rotation.z=c.baseTilt=tilt+(c.stun>0?.08*Math.sin(55*elapsed):0)
  c.tires.forEach(({holder})=>holder.rotation.z=angle)
@@ -351,6 +355,7 @@ function applyInk(){
    return Array.from({length:n},(_,j)=>path[Math.round((path.length-1)*j/(n-1))].map(v=>Math.round(v*1000)))
   })
  }
+ sound(state===0&&!online?'go':'fit')
  state=1;draw()
 }
 $('stack').onclick=()=>{
@@ -363,7 +368,7 @@ function reset(){
  for(let arr of chunks.values())for(let o of arr){scene.remove(o);o.dispose()}chunks.clear();fx.length=0
  ink=[];mode(false);pause(false);gate=null;cross.visible=false;braking=false;brake.classList.remove('down')
  state=0;elapsed=focus=0;pointer=null;$('modal').hidden=true
- for(let c of drivers){Object.assign(c,{crest:-10,swell:-1,splashed:true,buff:[],hasInk:false,lastTry:-2,toast:0,item:-1,got:-1,left:false,place:0,remote:0,ready:0,ends:0,burst:0,jump:-1,stun:0,event:-1,until:0,finish:0,x:0,y:0,v:0,vy:0,angle:0});equip(c,presets[0]);pose(c,0)}
+ for(let c of drivers){Object.assign(c,{airborne:false,warning:-1,crest:-10,swell:-1,splashed:true,buff:[],hasInk:false,lastTry:-2,toast:0,item:-1,got:-1,left:false,place:0,remote:0,ready:0,ends:0,burst:0,jump:-1,stun:0,event:-1,until:0,finish:0,x:0,y:0,v:0,vy:0,angle:0});equip(c,presets[0]);pose(c,0)}
  draw(me.points,true);hud()
 }
 function use(pts){
@@ -376,7 +381,7 @@ function trace(e){
  if(e.pointerId!==pointer)return
  let r=pad.getBoundingClientRect(),h=pad.clientHeight
  let p=[(e.clientX-r.left-r.width/2)/(h*.36),(r.height/2-e.clientY+r.top)/(h*.36)]
- if(!stroke.length||Math.hypot(p[0]-stroke[stroke.length-1][0],p[1]-stroke[stroke.length-1][1])>.035)stroke.push(p)
+ if(!stroke.length||Math.hypot(p[0]-stroke[stroke.length-1][0],p[1]-stroke[stroke.length-1][1])>.035){stroke.push(p);sound('pen')}
  if(stroke.length>500)stroke=stroke.filter((_,i)=>i%2===0)
  draw(stroke)
 }
@@ -419,6 +424,7 @@ function cast(c){
  if(state!==1||paused||c.ready>elapsed||c.finish)return
  let p=powers[c.id]
  if(c.stun>0&&c.id!==5)return
+ if(c===me)sound('skill',c.id)
  c.ends=elapsed+p[2];c.ready=elapsed+p[3]
  if(c.id===5){c.stun=0;c.until=0}
 }
@@ -441,7 +447,8 @@ function showPower(){
 }
 
 let paused=false
-function pause(value){
+function pause(value,preview=false){
+ silence(value&&!preview)
  paused=value;$('stop').textContent=paused?'继续 ▶':'暂停 Ⅱ'
  $('stop').disabled=state!==1
  brake.classList.remove('down');braking=false
@@ -450,7 +457,7 @@ $('stop').onclick=()=>pause(!paused)
 document.addEventListener('visibilitychange',()=>{if(!online&&document.hidden&&state===1&&!showing)pause(true)})
 let braking=false,gate=null
 const brake=$('brake')
-brake.onpointerdown=e=>{if(state!==1||paused)return;brake.setPointerCapture(e.pointerId);braking=true;brake.classList.add('down')}
+brake.onpointerdown=e=>{if(state!==1||paused)return;brake.setPointerCapture(e.pointerId);braking=true;sound('brake');brake.classList.add('down')}
 brake.onlostpointercapture=brake.onpointerup=brake.onpointercancel=()=>{braking=false;brake.classList.remove('down')}
 const obstacles=['巨蟹',,,,,,,,,,,,'运矿车',,'跃鱼']
 const cross=new T.Group(),band=new T.Group(),crab=new T.Group(),wagon=new T.Group(),fish=new T.Group()
@@ -479,6 +486,7 @@ function sideways(){
  let i=section(me.x),k=zone(me.x)
  if(obstacles[k]&&me.x%span>=20&&(!gate||gate.i!==i)){
  let obj=k===0?crab:k===12?wagon:fish
+ sound('warn')
  gate={i,obj,x:i*span+41,time:elapsed+21/(1.061*speedMax[k]),done:false}
  cross.position.set(gate.x,ground(gate.x),me.z);cross.scale.setScalar(2.6/drivers.length);band.scale.z=.39
  for(let o of [crab,wagon,fish])o.visible=o===obj
@@ -493,8 +501,8 @@ function sideways(){
  band.visible=t<.51
  if(!gate.done&&Math.abs(t)<.4&&Math.abs(me.x-gate.x)<1.75){
  gate.done=true
- if(protectedFrom(me,'碰撞')){me.note='成功穿越！';me.until=elapsed+1;return}
- me.stun=2.36;me.v=0;me.hit='碰撞';me.note='撞上'+obstacles[k]+' · 失速';me.until=elapsed+2.36
+ if(protectedFrom(me,'碰撞')){sound('guard');me.note='成功穿越！';me.until=elapsed+1;return}
+ sound('crash');me.stun=2.36;me.v=0;me.hit='碰撞';me.note='撞上'+obstacles[k]+' · 失速';me.until=elapsed+2.36
  }
 }
 const clockText=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0')
@@ -572,6 +580,7 @@ function tick(dt){
  if(on(c,19)&&drivers.some(v=>!v.left&&v.x>c.x))speed*=1.31
  if(k===15)speed*=.94
  if(k===16)speed*=.97+.13*Math.sin(u*.37)
+ if(danger&&c===me&&c.warning!==i){sound('warn');c.warning=i}
  if(danger&&u+dt*c.v>=33&&c.event!==i){
  c.event=i
  let safe=protectedFrom(c,k===7?'落石':'雷击')||(k===7?c.fit[3]>.61:c.fit[2]>.77)
@@ -579,7 +588,11 @@ function tick(dt){
  c.stun=safe?0:k===7?.95:1.65
  c.note=safe?k===7?'成功越过落石！':'成功避雷！':k===7?'落石拦路！':'被雷劈中 · 暂时麻痹'
  c.until=elapsed+(safe?1.2:c.stun)
- if(safe&&k===7)c.vy=7.2
+ if(c===me){
+  sound(k===7?'stone':'thunder',safe)
+  if(safe)sound('guard')
+ }
+ if(safe&&k===7){c.vy=7.2;c.airborne=true}
  }
  if(c.stun>0){c.stun=Math.max(0,c.stun-dt);c.v=0}
  else if(c===me&&braking)c.v=Math.max(0,c.v-19*dt)
@@ -638,6 +651,7 @@ function portraitCSS(el,i){
  el.style.backgroundSize='500% 200%'
 }
 function select(i){
+ if(i!==selected)sound('select',i)
  selected=i
  const p=powers[i]
  $('caption').textContent=p[0]+' · '+p[1]+'（'+p[2]+'秒）'
@@ -686,6 +700,7 @@ function arrange(list){
  resize();reset()
 }
 function openMenu(){
+ pause(false);drive(false)
  disconnect();showing=true;previewDirty=true;document.body.classList.add('pick')
  $('countdown').hidden=true;$('veil').className='';$('modal').hidden=true
  select(selected)
@@ -807,6 +822,10 @@ function netFrame(t){
  let ready=state===1
  if(ready&&!online.ready){online.ready=true;send({op:'ready'})}
  let left=(online.go-t)/1000
+ if(online.go&&online.count!==Math.max(0,Math.ceil(left))){
+  online.count=Math.max(0,Math.ceil(left))
+  sound(online.count?'count':'go')
+ }
  $('countdown').hidden=online.go>0&&left<=0
  $('countdown').textContent=!ready?'请在 60 秒内画轮准备':!online.go?'等待其他车手画轮…':Math.ceil(left)+' 秒后出发'
  if(!online.go||left>0)return false
@@ -818,6 +837,7 @@ function netFrame(t){
  return true
 }
 function result(rank,seconds){
+ sound('finish',rank)
  $('result').textContent=rank===1?'环岛冠军！':'第 '+rank+' 名'
  $('time').textContent=total+' 米 · '+clockText(seconds)+'.'+String(Math.floor(seconds*100)%100).padStart(2,'0')
  $('modal').hidden=false
@@ -854,11 +874,16 @@ function receiveItem(m){
  const c=drivers.find(p=>p.pid===m.id)
  if(!c)return
  let n=m.n,attack=[0,1,2,6,11,15,17].includes(n)
+ if(c===me)sound('item',n)
+ else if(attack&&state===1){
+  const side=Math.sign(c.z-me.z)*Math.min(.9,.46+Math.abs(c.z-me.z)*.085)
+  rivalAttack(n,side,m.targets.includes(me.pid))
+ }
  burst(c,16,null)
  for(let v of drivers){
  if(!m.targets.includes(v.pid))continue
- if(attack&&shield(v)){if(c===me)notifyText(me,'对手挡住了'+items[n][0]);notifyText(v,'屏障抵挡了'+items[n][0]);burst(v,20,0x35ffff);continue}
- if(attack){if(c===me)notifyText(me,items[n][0]+'命中'+roster[v.id][0]);burst(v,22,n===0?0x240b42:n===6?0x7eeaff:0xff8621);notifyText(v,'受到'+items[n][0]+'干扰')}
+ if(attack&&shield(v)){if(v===me)sound('block');if(c===me)notifyText(me,'对手挡住了'+items[n][0]);notifyText(v,'屏障抵挡了'+items[n][0]);burst(v,20,0x35ffff);continue}
+ if(attack){if(v===me)sound('hit',n);if(c===me)notifyText(me,items[n][0]+'命中'+roster[v.id][0]);burst(v,22,n===0?0x240b42:n===6?0x7eeaff:0xff8621);notifyText(v,'受到'+items[n][0]+'干扰')}
  else notifyText(v,items[n][0]+' · '+items[n][1])
  effect(v,n,[2.4,2.5,3,6,5,1,1,2,1.4,1,18,4,12,12,12,3,14,1,4,6][n])
  if(n===5){v.stun=0;v.until=0;for(let j of [0,1,2,6,11,15])v.buff[j]=0;v.ready=Math.min(v.ready,elapsed+2)}
@@ -878,6 +903,7 @@ function fire(c){
 }
 $('item').onclick=()=>fire(me)
 function pickup(c,n){
+ if(c===me)sound('pickup')
  c.item=n;burst(c,24,null,1.25);notifyText(c,items[n][0]+' · '+items[n][1])
 }
 const breaker=new T.Group()
@@ -897,6 +923,7 @@ function tsunami(c,dt){
  if(zone(c.x)!==14||c.finish)return
  const i=section(c.x)
  if(c.swell!==i&&c.x%span>3){
+ if(c===me){sound('wave');sound('warn')}
  c.swell=i;c.crest=elapsed+2.55;c.steady=0;c.splashed=false
  }
  if(!c.crest||c.splashed)return
@@ -906,6 +933,7 @@ function tsunami(c,dt){
  if(elapsed>=c.crest){
  c.splashed=true
  let safe=shield(c)||c.steady>.37||active(c,4)
+ if(c===me){sound('splash',safe);if(safe)sound('guard')}
  if(!safe){c.stun=1.36;c.hit='海啸';c.v*=.16}
  c.until=elapsed+1.4;c.note=safe?'成功稳船！':'海啸冲击 · 失速'
  burst(c,38,0xcffbff,1.23)
@@ -1010,6 +1038,11 @@ function viewRace(dt){
 try{selected=Number(localStorage.driver)||0}catch{}
 select(roster[selected]?selected:0)
 
+bindMixer(open=>{
+ if(open&&(showing||online||state!==1||paused))return false
+ pause(open,true)
+ return true
+})
 onresize=resize;resize();reset()
 if(roomQuery&&/^\d{6}$/.test(roomQuery)){$('pin').value=roomQuery;lobby('已填入邀请房间号，点击加入')}
 let prev=performance.now()
@@ -1020,6 +1053,7 @@ function frame(now){
  const delta=dt
  if(paused){requestAnimationFrame(frame);return}
  while(dt>0){let d=Math.min(dt,1/90);tick(d);dt-=d}
+ drive(state===1&&(!online||online.go>0&&now>=online.go),zone(me.x),me.v,me.lift>.05||me.airborne)
  dressing();visuals(delta);hud();let target=new T.Vector3(me.x+(innerWidth>innerHeight?2.5:1),focus+1-view*(innerWidth>innerHeight?.02:.115),0)
  cam.position.copy(target).add(new T.Vector3(-12,17,27));cam.lookAt(target)
  stream(me.x);climate();viewRace(delta)

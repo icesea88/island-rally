@@ -9,6 +9,8 @@ public class MainActivity extends Activity {
   game=new WebView(this);
   game.setOverScrollMode(2);
   game.getSettings().setJavaScriptEnabled(true);
+  setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+  game.getSettings().setMediaPlaybackRequiresUserGesture(false);
   game.getSettings().setDomStorageEnabled(true);
   game.getSettings().setAllowFileAccess(false);
   game.getSettings().setAllowContentAccess(false);
@@ -29,7 +31,7 @@ public class MainActivity extends Activity {
   super.onWindowFocusChanged(focused);
   if(focused)getWindow().getDecorView().setSystemUiVisibility(5894);
  }
- protected void onPause(){game.onPause();super.onPause();}
- protected void onResume(){super.onResume();game.onResume();}
+ protected void onPause(){game.evaluateJavascript("window.rallyBackground?.(true)",null);game.onPause();super.onPause();}
+ protected void onResume(){super.onResume();game.onResume();game.evaluateJavascript("window.rallyBackground?.(false)",null);}
  protected void onDestroy(){game.destroy();super.onDestroy();}
 }

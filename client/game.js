@@ -187,7 +187,23 @@ function stream(x){
  for(let [j,objs] of chunks)if(j<i-2||j>i+3){for(let o of objs){scene.remove(o);o.dispose()}chunks.delete(j)}
  for(let j=i-2;j<=i+3;j++)if(!chunks.has(j))terrain(j)
 }
-const presets=[Array.from({length:49},(_,i)=>[Math.cos(i*pi/24),Math.sin(i*pi/24)]),[[-1,0],[1,0]],[[0,1],[-.9,-.65],[.9,-.65],[0,1]]]
+// Keep the first three indices compatible with the room protocol and CPU racers.
+const polygon=(sides,inner=1)=>Array.from({length:sides+1},(_,i)=>{
+ const a=i*2*pi/sides,r=i%2?inner:1
+ return [r*Math.sin(a),r*Math.cos(a)]
+})
+const spokes=Array.from({length:4},(_,i)=>{
+ const x=Math.cos(i*pi/4),y=Math.sin(i*pi/4)
+ return [[-x,-y],[x,y]]
+})
+const wheelNames=['圆形','直线','三角','方形','星形','米字']
+const wheelPaths=[[polygon(48)],[[[-1,0],[1,0]]],[polygon(3)],
+ [[[-.707,.707],[.707,.707],[.707,-.707],[-.707,-.707],[-.707,.707]]],[polygon(10,.45)],spokes]
+const presets=wheelPaths.map(paths=>paths[0])
+const handBoost=1.05
+// Each rough-terrain suggestion has full grip, including the four independent spokes.
+const roughWheels={4:4,8:5,10:4,15:5,16:4}
+const suggestion=k=>roughWheels[k]??ideal[k]
 function car(color,z){
  let body=new T.Group();scene.add(body)
  const part=(g,c,x,y,z,w,h,d,a=0)=>add(g,c,x,y,z,w,h,d,a,body)
@@ -261,7 +277,7 @@ function equip(c,pts,paths=[pts]){
  verts.push(p)
  let [a,b]=path[(i+1)%path.length];area+=x*b-y*a;len+=Math.hypot(x-a,y-b)
  })
- if(line.curves.length)geos.push(new T.TubeGeometry(line,Math.min(240,Math.max(6,path.length*2)),.071,7,false))
+ if(line.curves.length)geos.push(new T.TubeGeometry(line,Math.min(240,Math.max(6,(path.length-1)*2)),.071,7,false))
  }
  if(!geos.length)return
  let geo=geos.length===1?geos[0]:mergeGeometries(geos)
@@ -318,14 +334,72 @@ function pose(c,dt){
  c.tires.forEach(({holder})=>holder.rotation.z=angle)
  shadow.position.set(x,ground(x)+.068,z);shadow.rotation.z=tilt
 }
-let ink=[],stacking=false
-function draw(pts,ghost=false){
+let ink=[],stacking=false,handPaths=null,installed=null,lastPreset=0
+let presetMode=false,tips=true
+try{
+ presetMode=localStorage.rallyMode==='preset'
+ tips=localStorage.rallyTips!=='off'
+}catch{}
+const tiles=wheelPaths.map((paths,i)=>{
+ const b=document.createElement('button')
+ b.type='button'
+ const d=paths.map(path=>'M'+path.map(([x,y])=>(20+15*x).toFixed(2)+','+(20-15*y).toFixed(2)).join('L')).join('')
+ b.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="'+d+'"/></svg>'+wheelNames[i]
+ b.onclick=()=>{
+  if(!presetMode||!canEdit())return
+  lastPreset=i
+  install(wheelPaths[i],i)
+ }
+ $('shapes').append(b)
+ return b
+})
+let shownTip=-2
+function wheelTip(k,needsDefense){
+ const i=!tips?-1:needsDefense?(k===7?2:1):suggestion(k)
+ if(i===shownTip)return
+ shownTip=i
+ if(i>=0)$('tipText').replaceChildren(tiles[i].firstChild.cloneNode(true),wheelNames[i])
+ else $('tipText').textContent='关'
+ $('tips').setAttribute('aria-checked',String(tips))
+ $('tips').setAttribute('aria-label',tips?'轮胎推荐已开，建议'+wheelNames[i]:'轮胎推荐已关')
+ tiles.forEach((el,j)=>el.classList.toggle('suggested',j===i))
+}
+function showWheels(){
+ $('wheelBox').classList.toggle('preset',presetMode)
+ $('customMode').setAttribute('aria-pressed',String(!presetMode))
+ $('presetMode').setAttribute('aria-pressed',String(presetMode))
+ $('stack').hidden=presetMode
+ $('erase').hidden=presetMode||!stacking
+ $('bonus').textContent=installed==='hand'?'已加速 5%':'+5%'
+ $('bonus').classList.toggle('earned',installed==='hand')
+ tiles.forEach((el,j)=>el.setAttribute('aria-pressed',String(installed===j)))
+ draw()
+}
+const canEdit=()=>!paused&&state!==2&&pointer==null
+function switchMode(preset){
+ if(!canEdit()||presetMode===preset)return
+ presetMode=preset
+ try{localStorage.rallyMode=preset?'preset':'custom'}catch{}
+ // Switching tabs at the start never launches the race on its own.
+ if(state===1&&preset)install(wheelPaths[lastPreset],lastPreset)
+ else if(state===1&&handPaths)install(handPaths,'hand')
+ else{showWheels();sound('tap');hud()}
+}
+$('presetMode').onclick=()=>switchMode(true)
+$('customMode').onclick=()=>switchMode(false)
+$('tips').onclick=()=>{
+ tips=!tips
+ try{localStorage.rallyTips=tips?'on':'off'}catch{}
+ sound('tap');hud()
+}
+function draw(){
  const w=pad.clientWidth,h=pad.clientHeight
  ctx.clearRect(0,0,w,h)
  let lines=pointer!=null?(stacking?[...ink,stroke]:[stroke]):ink
  if(!lines.length){
  ctx.fillStyle='#637591';ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
- ctx.fillText(stacking?'分笔画，点完成装上车轮':'随手画轮子 · 点叠画可画多笔',w/2,h/2);return
+ const prompt=stacking?'分笔画，点完成装上车轮':state===1&&installed!=='hand'?'当前为'+wheelNames[installed]+' · 画好后加速 5%':'随手画轮子 · 点叠画可画多笔'
+ ctx.fillText(prompt,w/2,h/2);return
  }
  ctx.lineWidth=6.5;ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle='#19263d'
  for(let path of lines){
@@ -347,7 +421,12 @@ function applyInk(){
  let radius=Math.max(...points.map(([x,y])=>Math.hypot(x-cx,y-cy)))
  if(radius<.05)return
  let paths=ink.map(path=>path.map(([x,y])=>[(x-cx)/radius,(y-cy)/radius]))
+ handPaths=paths
+ install(paths,'hand')
+}
+function install(paths,source){
  equip(me,paths.flat(),paths)
+ installed=source
  if(online){
   const cap=Math.max(2,Math.floor(256/paths.length))
   online.paths=paths.map(path=>{
@@ -356,26 +435,24 @@ function applyInk(){
   })
  }
  sound(state===0&&!online?'go':'fit')
- state=1;draw()
+ state=1;showWheels();hud()
 }
 $('stack').onclick=()=>{
- if(paused||state===2||pointer!=null)return
- if(stacking)applyInk()
+ if(!canEdit()||presetMode)return
+ if(stacking){
+  if(ink.length)applyInk()
+  else if(handPaths)ink=handPaths.map(line=>line.slice())
+ }
  mode(!stacking)
 }
-$('erase').onclick=()=>{ink.pop();draw()}
+$('erase').onclick=()=>{if(canEdit()&&stacking){ink.pop();draw()}}
 function reset(){
  for(let arr of chunks.values())for(let o of arr){scene.remove(o);o.dispose()}chunks.clear();fx.length=0
- ink=[];mode(false);pause(false);gate=null;cross.visible=false;braking=false;brake.classList.remove('down')
+ ink=[];handPaths=installed=null;lastPreset=0;mode(false);pause(false);gate=null;cross.visible=false;braking=false;brake.classList.remove('down')
  state=0;elapsed=focus=0;pointer=null;$('modal').hidden=true
  for(let c of drivers){Object.assign(c,{airborne:false,warning:-1,crest:-10,swell:-1,splashed:true,buff:[],hasInk:false,lastTry:-2,toast:0,item:-1,got:-1,left:false,place:0,remote:0,ready:0,ends:0,burst:0,jump:-1,stun:0,event:-1,until:0,finish:0,x:0,y:0,v:0,vy:0,angle:0});equip(c,presets[0]);pose(c,0)}
- draw(me.points,true);hud()
+ showWheels();hud()
 }
-function use(pts){
- if(state===2||paused)return
- equip(me,pts);draw(pts);state=1
-}
-
 $('again').onclick=$('reset').onclick=reset
 function trace(e){
  if(e.pointerId!==pointer)return
@@ -383,14 +460,15 @@ function trace(e){
  let p=[(e.clientX-r.left-r.width/2)/(h*.36),(r.height/2-e.clientY+r.top)/(h*.36)]
  if(!stroke.length||Math.hypot(p[0]-stroke[stroke.length-1][0],p[1]-stroke[stroke.length-1][1])>.035){stroke.push(p);sound('pen')}
  if(stroke.length>500)stroke=stroke.filter((_,i)=>i%2===0)
- draw(stroke)
+ draw()
 }
-pad.onpointerdown=e=>{if(pointer!=null||state===2||paused)return;pointer=e.pointerId;pad.setPointerCapture(pointer);stroke=[];trace(e)}
+pad.onpointerdown=e=>{if(presetMode||!canEdit())return;pointer=e.pointerId;pad.setPointerCapture(pointer);stroke=[];trace(e)}
 pad.onpointermove=trace
-pad.onpointercancel=()=>{pointer=null;draw(me.points,!state)}
+pad.onpointercancel=()=>{pointer=null;draw()}
 pad.onpointerup=e=>{
  if(pointer!==e.pointerId)return
  trace(e);pointer=null
+ if(!canEdit()){draw();return}
  if(stroke.length>1&&stroke.some(([x,y])=>Math.hypot(x-stroke[0][0],y-stroke[0][1])>.1)){
  if(!stacking)ink=[]
  if(ink.length>=32)ink.shift()
@@ -429,10 +507,10 @@ function cast(c){
  if(c.id===5){c.stun=0;c.until=0}
 }
 $('skill').onclick=()=>cast(me)
-function protectedFrom(c,kind){
+function protectedFrom(c,kind,preview=false){
  if(shield(c)||on(c,7)||kind==='雷击'&&on(c,10)||kind==='落石'&&on(c,16))return true
  if(kind==='雷击')return active(c,6)||c.id===0
- if(active(c,3)){c.burst=elapsed+2.6;return true}
+ if(active(c,3)){if(!preview)c.burst=elapsed+2.6;return true}
  return active(c,9)||active(c,7)||(kind==='落石'&&c.id===3)
 }
 function showPower(){
@@ -521,18 +599,25 @@ function hud(){
  $('dist').textContent=Math.floor(x)+'/'+total+'m';$('bar').value=x
  $('area').textContent=state?types[k]:'起点'
  $('clock').textContent=clockText(elapsed)+'  ·  '+weather[k]
- let msg=types[k]+' · '+guide[k],warn=false
- if(left<=15&&i<route.length-1)msg=left+' 米后 · '+types[route[i+1]]+' · '+guide[route[i+1]]
+ const danger=upcoming(me)
+ const covered=danger&&protectedFrom(me,k===7?'落石':'雷击',true)
+ wheelTip(k,danger&&!covered)
+ let msg=types[k]+(tips?' · '+guide[k]:' · '+weather[k]),warn=false
+ if(left<=15&&i<route.length-1)msg=left+' 米后 · '+types[route[i+1]]+(tips?' · '+wheelNames[suggestion(route[i+1])]:'')
  if(x>total-50)msg='最后 '+Math.ceil(total-x)+' 米 · 平稳冲刺'
- if(upcoming(me)){msg=k===7?'落石！画出尖角越过':'雷击！画细长线避雷';warn=true}
- if(upcoming(me)&&(active(me,0)||active(me,5)||(k===7?me.fit[3]>.61||selected===3||active(me,7)||active(me,9):me.fit[2]>.77||selected===0||active(me,6)))){msg=k===7?'抓地足够 · 保持形状':'已防雷 · 保持形状';warn=false}
+ if(danger){
+  const safe=covered||(k===7?me.fit[3]>.61:me.fit[2]>.77)
+  warn=!safe
+  if(safe)msg=(k===7?'落石 · 可安全通过':'雷击 · 已防护')+(tips&&!covered?' · 保持轮形':'')
+  else msg=k===7?(tips?'落石！用三角轮越过':'前方落石！'):(tips?'雷击！用直线轮避雷':'前方雷击！')
+ }
  if(gate&&gate.i===i&&!gate.done&&me.x<gate.x+1.75&&elapsed<gate.time+.46){warn=true;msg=obstacles[k]+'横穿 · '+(braking?'保持刹车':gate.x-me.x>10?'准备减速':'按住刹车')}
  else if(braking)msg='松开刹车加速'
  if(k===14&&me.crest>elapsed){warn=true;msg=me.steady>.37||shield(me)||active(me,4)?'稳住直到浪头过去':'海啸！按住刹车或开屏障'}
  if(me.until>elapsed){msg=me.note;warn=me.stun>0}
  $('gap').textContent=state===1?(bot.finish?'对手已完赛':(x>=bot.x?'领先 ':'落后 ')+Math.abs(x-bot.x).toFixed(1)+' m'):''
  $('gap').hidden=state!==1
- $('hint').textContent=state?msg:'画个轮子，松手开跑！'
+ $('hint').textContent=state?msg:presetMode?'点选轮形，立即开跑！':'画个轮子，松手开跑！'
  $('hint').style.background=warn?'#ff8967':'#ffdc38'
  $('bolt').hidden=me.stun<=0||me.hit!=='雷击'
 }
@@ -556,6 +641,8 @@ function tick(dt){
  }
  let fit=active(c,8)||on(c,[14,13,12][ideal[k]])?1:c.fit[ideal[k]===2?3:ideal[k]===1?2:0]
  let speed=1.042*speedMax[k]*(.53+.47*fit)*(1+affinity(c,k))
+ // Reward the equipped drawing, never the editor tab or a CPU wheel.
+ if(c===me&&installed==='hand')speed*=handBoost
  if(active(c,1))speed*=1.22
  if(active(c,2))speed*=1.55
  if(c.burst>elapsed)speed*=1.36
@@ -633,7 +720,7 @@ function resize(){
  view=Math.max(ratio>1.4?8:11,Math.min(23,8.75/ratio))
  cam.left=-view*ratio/2;cam.right=-cam.left;cam.top=view/2;cam.bottom=-view/2;cam.updateProjectionMatrix()
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight)
- pad.width=pad.clientWidth*2;pad.height=pad.clientHeight*2;ctx.scale(2,2);if(me.points)draw(me.points,!state)
+ pad.width=pad.clientWidth*2;pad.height=pad.clientHeight*2;ctx.scale(2,2);if(me.points)draw()
 }
 let selected=0,showing=true,previewDirty=true
 const place=$('place'),grid=$('grid')
@@ -827,7 +914,7 @@ function netFrame(t){
   sound(online.count?'count':'go')
  }
  $('countdown').hidden=online.go>0&&left<=0
- $('countdown').textContent=!ready?'请在 60 秒内画轮准备':!online.go?'等待其他车手画轮…':Math.ceil(left)+' 秒后出发'
+ $('countdown').textContent=!ready?'60 秒内画轮或选预设':!online.go?'等待其他车手准备…':Math.ceil(left)+' 秒后出发'
  if(!online.go||left>0)return false
  if(state===1&&t-online.last>=100){
  let [g,,p,r]=me.fit

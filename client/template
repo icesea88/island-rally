@@ -104,9 +104,61 @@ header .speaker{position:absolute;top:calc(100% + 78px);right:8px}
 #mix button{flex:1;font-size:15px;padding:9px 3px}
 #mixDone{background:#ffda38}
 @media(max-height:355px){#mix{padding:10px 18px}#mix label{height:34px}#mix p{display:none}}
+
+#wheelBox{margin:9px 0 10px;border:3px solid #152540;border-radius:21px;box-shadow:0 3px #152540;background:#152540;overflow:hidden}
+#wheelBar{display:flex;align-items:center;gap:3px;padding:1px 1px 4px}
+#wheelBar button{height:34px;background:transparent;color:white;border:0;border-radius:15px;padding:0 10px;box-shadow:none;font-size:14px;white-space:nowrap}
+#wheelBar [aria-pressed=true]{background:#ffdb38;color:#14243d}
+#bonus{font-size:11px;color:inherit}#bonus.earned{color:#125546}
+#wheelBar #tips{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;padding:0 5px}
+#tips i{width:28px;border-radius:20px;background:#657490;padding:3px}
+#tips i:before{content:"";display:block;border-radius:50%;width:12px;height:12px;background:white;transition:transform .14s}
+#tips[aria-checked=true] i{background:#60ebcb}
+#tips[aria-checked=true] i:before{transform:translateX(10px);background:#10324a}
+#tipText{color:#84ffdd;display:flex;align-items:center;gap:3px}
+#tips[aria-checked=false] #tipText{color:#b1bfd7}
+#tipText svg{width:19px;height:19px}
+#wheelBox svg{stroke:currentColor;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#wheelBody{position:relative;height:clamp(88px,15.5vh,154px);background:white;border-radius:16px;overflow:hidden}
+#wheelBody #pad{position:static;transform:none;height:100%;margin:0;border:0;border-radius:0;box-shadow:none}
+.preset #pad{visibility:hidden}
+#shapes{display:none;position:absolute;inset:0;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:5px;padding:6px}
+.preset #shapes{display:grid}
+#shapes button{position:relative;display:grid;justify-items:center;align-content:center;gap:4px;height:100%;max-height:97px;padding:1px 0;font-size:12px;border-radius:12px;background:#edf1fa;border:2px solid transparent;box-shadow:none}
+#shapes svg{width:min(80%,39px);height:auto;aspect-ratio:1}
+#shapes .suggested{background:#b6f7e6;border-color:#13967f}
+#shapes [aria-pressed=true]{background:#ffdc38;border-color:#152540}
+#shapes .suggested:before{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#08816e}
+@media(max-width:374px),(max-height:540px){
+ #wheelBar button{font-size:13px;padding:0 7px}
+ #wheelBar #tips{gap:3px;padding:0 3px}
+ #shapes{gap:3px;padding:4px}
+ #controls{gap:4px}
+ #controls button{font-size:11px}
+ #erase:not([hidden])~#item{display:block}
+}
+@media(max-height:620px){
+ #wheelBody{height:81px}#wheelBar button{height:30px}#wheelBox{margin:6px 0 7px}
+ #hint{font-size:12px;padding:4px 9px}
+ #stats{padding:5px 9px}
+ #controls button{padding:7px 1px}
+ main{bottom:8px}
+}
+@media(max-height:540px){
+ main{width:min(44vw,305px)}
+ #wheelBar button{font-size:12px;padding:0 5px}#bonus{font-size:10px}
+ #wheelBar #tips{font-size:11px}
+}
 </style>
 <body class="pick"><canvas id="world"></canvas><header><strong><span id="rank">1</span><small id="size"> / 3</small></strong><section><article><span><span id="area">起点</span></span><span id="dist">0/2430m</span></article><progress id="bar" max="2430" value="0"></progress></section><button id="change">换人</button><button id="reset" aria-label="重新开始">↻</button><div id="clock"></div><button class="speaker" aria-label="声音设置"></button><button id="camera">侧视</button><div id="effect" hidden></div><div id="gap" hidden></div><button id="stop">暂停 Ⅱ</button></header><div hidden id="bolt">⚡</div>
-<div id="tag">YOU</div><div id="boost"></div><div id="veil"></div><div id="toast" hidden></div><main><div id="hint">画个轮子，松手开跑！</div><canvas id="pad"></canvas><div id="stats" class="empty"><span>滚动<i><b></b></i></span><span>抓地<i><b></b></i></span><span>划水<i><b></b></i></span></div><div id="controls"><button id="stack">叠画</button><button id="erase" hidden>撤笔</button><button id="brake">按住刹车</button><button id="item">道具箱</button><button id="skill"></button></div></main>
+<div id="tag">YOU</div><div id="boost"></div><div id="veil"></div><div id="toast" hidden></div><main><div id="hint">画个轮子，松手开跑！</div><div id="wheelBox">
+<div id="wheelBar">
+<button id="customMode">手绘 <small id="bonus">+5%</small></button>
+<button id="presetMode">预设</button>
+<button id="tips" role="switch">推荐<span id="tipText"></span><i></i></button>
+</div>
+<div id="wheelBody"><canvas id="pad"></canvas><div id="shapes"></div></div>
+</div><div id="stats" class="empty"><span>滚动<i><b></b></i></span><span>抓地<i><b></b></i></span><span>划水<i><b></b></i></span></div><div id="controls"><button id="stack">叠画</button><button id="erase" hidden>撤笔</button><button id="brake">按住刹车</button><button id="item">道具箱</button><button id="skill"></button></div></main>
 <div id="modal" hidden><h1 id="result"></h1><p id="time"></p><button id="again">再跑一次</button><button id="pickAgain">换个车手</button></div>
 <div id="showroom"><div id="head">选择车手<button class="speaker" aria-label="声音设置"></button><span id="number"></span></div><div id="place"><div id="doll"></div></div><div id="name"></div><div id="caption"></div><div id="adv"></div><div id="cd"></div><div id="grid"></div><div id="choices"><button id="go">单机出发</button><button id="playNet">多人竞速</button></div></div>
 <div id="lobby" hidden>
